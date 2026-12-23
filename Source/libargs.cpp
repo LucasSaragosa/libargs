@@ -361,7 +361,8 @@ namespace CommandLine
                 {
                     if(!task.RequiredArguments.empty())
                     {
-                        break;
+                        state.Error = task.RequiredArguments[0].Name;
+                        return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
                     }
                     return task.Executor({});
                 }
