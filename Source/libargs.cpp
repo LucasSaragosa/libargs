@@ -358,7 +358,13 @@ namespace CommandLine
             for(auto& task: tasks)
             {
                 if(task.DefaultTask)
+                {
+                    if(!task.RequiredArguments.empty())
+                    {
+                        break;
+                    }
                     return task.Executor({});
+                }
             }
             return COMMAND_LINE_EXIT_NO_DEFAULT_TASK;
         }
