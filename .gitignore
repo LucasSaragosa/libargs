@@ -1,6 +1,8 @@
 build/
 Bin/
 
+.DS_Store
+
 # Prerequisites
 *.d
 
