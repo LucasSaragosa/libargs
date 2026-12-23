@@ -463,11 +463,11 @@ namespace CommandLine
         _TaskArray.push_back(std::move(_Cache));
     }
     
-    TaskBuilder::TaskBuilder(::std::vector<CommandLine::TaskInfo> &tasks) : _TaskArray(tasks), _Cache{}
+    TaskBuilder::TaskBuilder(_STD vector<CommandLine::TaskInfo> &tasks) : _TaskArray(tasks), _Cache{}
     {
     }
     
-    TaskBuilder TaskBuilder::Task(::std::vector<CommandLine::TaskInfo> &tasks)
+    TaskBuilder TaskBuilder::Task(_STD vector<CommandLine::TaskInfo> &tasks)
     {
         return TaskBuilder(tasks);
     }
