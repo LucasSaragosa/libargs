@@ -47,10 +47,7 @@ namespace CommandLine
         int IntValue;
         bool BoolValue;
         
-        TaskArgument(const _STD string& name, bool def = false, const _STD initializer_list<_STD string>& aliases = {});
-        TaskArgument(const _STD string& name, int def = 0, const _STD initializer_list<_STD string>& aliases = {});
-        TaskArgument(const _STD string& name, double def = 0.0, const _STD initializer_list<_STD string>& aliases = {});
-        TaskArgument(const _STD string& name, const _STD string& def = "", const _STD initializer_list<_STD string>& aliases = {});
+        TaskArgument() = default;
         
     };
     
@@ -67,6 +64,33 @@ namespace CommandLine
         bool                      DefaultTask = false;
         
         TaskInfo() = default;
+        
+    };
+    
+    class TaskBuilder
+    {
+    public:
+        
+        static TaskBuilder Task(_STD vector<CommandLine::TaskInfo>& tasks);
+        
+        TaskBuilder& Default();
+        TaskBuilder& Executor(TaskExecutor* pExec);
+        TaskBuilder& Description(const _STD string& desc);
+        TaskBuilder& Name(const _STD string& name);
+        TaskBuilder& Arg(const _STD string& name, ArgumentType type, const _STD initializer_list<_STD string>& aliases = {});
+        TaskBuilder& Optional(const _STD string& name, const _STD string& defaultValue, const _STD initializer_list<_STD string>& aliases = {});
+        TaskBuilder& Optional(const _STD string& name, int defaultValue, const _STD initializer_list<_STD string>& aliases = {});
+        TaskBuilder& Optional(const _STD string& name, bool defaultValue, const _STD initializer_list<_STD string>& aliases = {});
+        TaskBuilder& Optional(const _STD string& name, double defaultValue, const _STD initializer_list<_STD string>& aliases = {});
+        
+        void Build();
+        
+    private:
+        
+        TaskBuilder(_STD vector<CommandLine::TaskInfo>& tasks);
+
+        _STD vector<CommandLine::TaskInfo>& _TaskArray;
+        TaskInfo                            _Cache;
         
     };
     
@@ -87,13 +111,13 @@ namespace CommandLine
     
     int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks);
     
-    _STD string GetStringArgumentOrDefault(const std::vector<TaskArgument>& args, const _STD string& arg, const _STD string& def);
+    _STD string GetStringArgument(const std::vector<TaskArgument>& args, const _STD string& arg, const _STD string& def);
     
-    int GetIntArgumentOrDefault(const std::vector<TaskArgument>& args, const _STD string& arg, int def);
+    int GetIntArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
-    bool GetBoolArgumentOrDefault(const std::vector<TaskArgument>& args, const _STD string& arg, bool def);
+    bool GetBoolArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
-    bool GetFloatArgumentOrDefault(const std::vector<TaskArgument>& args, const _STD string& arg, double def);
+    bool GetFloatArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
     bool HasArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     

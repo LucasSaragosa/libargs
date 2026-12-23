@@ -37,50 +37,6 @@ namespace CommandLine
         
     }
     
-    TaskArgument::TaskArgument(const _STD string& name, bool def, const _STD initializer_list<_STD string>& aliases)
-        : Name(name)
-        , Type(ArgumentType::BOOL)
-        , Aliases(aliases)
-        , BoolValue(def)
-        , IntValue(0)
-        , StringValue("")
-        , FloatValue(0.0)
-    {
-    }
-    
-    TaskArgument::TaskArgument(const _STD string& name, int def, const _STD initializer_list<_STD string>& aliases)
-        : Name(name)
-        , Type(ArgumentType::INT)
-        , Aliases(aliases)
-        , BoolValue(false)
-        , IntValue(def)
-        , StringValue("")
-        , FloatValue(0.0)
-    {
-    }
-    
-    TaskArgument::TaskArgument(const _STD string& name, double def, const _STD initializer_list<_STD string>& aliases)
-        : Name(name)
-        , Type(ArgumentType::FLOAT)
-        , Aliases(aliases)
-        , BoolValue(false)
-        , IntValue(def)
-        , StringValue("")
-        , FloatValue(def)
-    {
-    }
-    
-    TaskArgument::TaskArgument(const _STD string& name, const _STD string& def, const _STD initializer_list<_STD string>& aliases)
-        : Name(name)
-        , Type(ArgumentType::STRING)
-        , Aliases(aliases)
-        , BoolValue(false)
-        , IntValue(0)
-        , StringValue(def)
-        , FloatValue(0.0)
-    {
-    }
-    
     bool HasArgument(const _STD vector<TaskArgument>& args, _STD string arg)
     {
         for(const auto& test: args)
@@ -91,44 +47,44 @@ namespace CommandLine
         return false;
     }
     
-    _STD string GetStringArgumentOrDefault(const _STD vector<TaskArgument>& args, _STD string arg, _STD string def)
+    _STD string GetStringArgument(const _STD vector<TaskArgument>& args, _STD string arg)
     {
         for(const auto& test: args)
         {
             if(_Impl::MatchArgument(arg, test))
                 return test.StringValue;
         }
-        return def;
+        return "";
     }
     
-    int GetIntArgumentOrDefault(const _STD vector<TaskArgument>& args, _STD string arg, int def)
+    int GetIntArgument(const _STD vector<TaskArgument>& args, _STD string arg)
     {
         for(const auto& test: args)
         {
             if(_Impl::MatchArgument(arg, test))
                 return test.IntValue;
         }
-        return def;
+        return 0;
     }
     
-    double GetFloatArgumentOrDefault(const _STD vector<TaskArgument>& args, _STD string arg, double def)
+    double GetFloatArgument(const _STD vector<TaskArgument>& args, _STD string arg)
     {
         for(const auto& test: args)
         {
             if(_Impl::MatchArgument(arg, test))
                 return test.FloatValue;
         }
-        return def;
+        return 0.0;
     }
     
-    bool GetBoolArgumentOrDefault(const _STD vector<TaskArgument>& args, _STD string arg, bool def)
+    bool GetBoolArgument(const _STD vector<TaskArgument>& args, _STD string arg)
     {
         for(const auto& test: args)
         {
             if(_Impl::MatchArgument(arg, test))
                 return test.BoolValue;
         }
-        return def;
+        return false;
     }
     
     _STD vector<_STD string> GetInputFiles(const _STD string& _path)
@@ -416,6 +372,98 @@ namespace CommandLine
             }
         }
         return COMMAND_LINE_EXIT_OK;
+    }
+    
+    TaskBuilder& TaskBuilder::Default()
+    {
+        _Cache.DefaultTask = true;
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Executor(TaskExecutor* pExec)
+    {
+        _Cache.Executor = pExec;
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Description(const _STD string& desc)
+    {
+        _Cache.Desc = desc;
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Name(const _STD string& name)
+    {
+        _Cache.Name = name;
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Arg(const _STD string& name, ArgumentType type, const _STD initializer_list<_STD string>& aliases)
+    {
+        TaskArgument arg{};
+        arg.Name = name;
+        arg.Type = type;
+        arg.Aliases = aliases;
+        _Cache.RequiredArguments.push_back(arg);
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Optional(const _STD string& name, const _STD string& defaultValue, const _STD initializer_list<_STD string>& aliases)
+    {
+        TaskArgument arg{};
+        arg.Name = name;
+        arg.Type = ArgumentType::STRING;
+        arg.StringValue = defaultValue;
+        arg.Aliases = aliases;
+        _Cache.OptionalArguments.push_back(arg);
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Optional(const _STD string& name, int defaultValue, const _STD initializer_list<_STD string>& aliases)
+    {
+        TaskArgument arg{};
+        arg.Name = name;
+        arg.Type = ArgumentType::INT;
+        arg.IntValue = defaultValue;
+        arg.Aliases = aliases;
+        _Cache.OptionalArguments.push_back(arg);
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Optional(const _STD string& name, bool defaultValue, const _STD initializer_list<_STD string>& aliases)
+    {
+        TaskArgument arg{};
+        arg.Name = name;
+        arg.Type = ArgumentType::BOOL;
+        arg.BoolValue = defaultValue;
+        arg.Aliases = aliases;
+        _Cache.OptionalArguments.push_back(arg);
+        return *this;
+    }
+    
+    TaskBuilder& TaskBuilder::Optional(const _STD string& name, double defaultValue, const _STD initializer_list<_STD string>& aliases)
+    {
+        TaskArgument arg{};
+        arg.Name = name;
+        arg.Type = ArgumentType::FLOAT;
+        arg.FloatValue = defaultValue;
+        arg.Aliases = aliases;
+        _Cache.OptionalArguments.push_back(arg);
+        return *this;
+    }
+    
+    void TaskBuilder::Build()
+    {
+        _TaskArray.push_back(std::move(_Cache));
+    }
+    
+    TaskBuilder::TaskBuilder(::std::vector<CommandLine::TaskInfo> &tasks) : _TaskArray(tasks), _Cache{}
+    {
+    }
+    
+    TaskBuilder TaskBuilder::Task(::std::vector<CommandLine::TaskInfo> &tasks)
+    {
+        return TaskBuilder(tasks);
     }
     
 }
