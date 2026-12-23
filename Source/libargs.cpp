@@ -26,12 +26,13 @@ namespace CommandLine
         });
     }
     
-    State::State(int argc, char** argv, int maxTasks)
+    State::State(int argc, char** argv, bool em, int maxTasks)
         : ArgC(argc)
         , ArgV(const_cast<const char*const*>(argv))
         , MaxTasks(maxTasks)
         , Error("")
         , ErrorValue("")
+        , ExplicitMode(em)
     {
         
     }
@@ -172,14 +173,40 @@ namespace CommandLine
             {
                 return COMMAND_LINE_EXIT_OK;
             }
-            _STD string task = argsStack.back();
-            argsStack.pop_back();
-            TaskInfo curTask = ResolveTask(availableTasks, task);
+            _STD vector<TaskArgument> resolvedOptional{}, resolvedRequired{};
+            TaskInfo curTask;
+            if(availableTasks.size() == 1)
+            {
+                curTask = availableTasks[0];
+            }
+            else
+            {
+                _STD string task = argsStack.back();
+                argsStack.pop_back();
+                curTask = ResolveTask(availableTasks, task);
+            }
             if(curTask.Name.length() == 0)
             {
                 return COMMAND_LINE_EXIT_UNKNOWN_TASK;
             }
-            _STD vector<TaskArgument> resolvedOptional{}, resolvedRequired{};
+            if(!state.ExplicitMode)
+            {
+                for(const auto& requiredArg: curTask.RequiredArguments)
+                {
+                    if(argsStack.empty())
+                    {
+                        state.Error = requiredArg.Name;
+                        return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                    }
+                    TaskArgument resolvedArg = requiredArg;
+                    int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                    if(parseResult != COMMAND_LINE_EXIT_OK)
+                    {
+                        return parseResult;
+                    }
+                    resolvedRequired.push_back(resolvedArg);
+                }
+            }
             for(;;)
             {
                 if(argsStack.empty())
@@ -187,28 +214,31 @@ namespace CommandLine
                 _STD string arg = argsStack.back();
                 argsStack.pop_back();
                 bool bResolvedThisArg = false;
-                for(const auto& requiredArg: curTask.RequiredArguments)
+                if(state.ExplicitMode)
                 {
-                    if(MatchArgument(arg, requiredArg))
+                    for(const auto& requiredArg: curTask.RequiredArguments)
                     {
-                        if(MatchesAnyArgument(arg, resolvedRequired))
+                        if(MatchArgument(arg, requiredArg))
                         {
-                            state.Error = arg;
-                            return COMMAND_LINE_EXIT_DUPLICATE_ARGUMENT;
+                            if(MatchesAnyArgument(arg, resolvedRequired))
+                            {
+                                state.Error = arg;
+                                return COMMAND_LINE_EXIT_DUPLICATE_ARGUMENT;
+                            }
+                            TaskArgument resolvedArg = requiredArg;
+                            int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                            if(parseResult != COMMAND_LINE_EXIT_OK)
+                            {
+                                return parseResult;
+                            }
+                            resolvedRequired.push_back(resolvedArg);
+                            bResolvedThisArg = true;
+                            break;
                         }
-                        TaskArgument resolvedArg = requiredArg;
-                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
-                        if(parseResult != COMMAND_LINE_EXIT_OK)
-                        {
-                            return parseResult;
-                        }
-                        resolvedRequired.push_back(resolvedArg);
-                        bResolvedThisArg = true;
-                        break;
                     }
+                    if(bResolvedThisArg)
+                        continue;
                 }
-                if(bResolvedThisArg)
-                    continue;
                 for(const auto& optionalArg: curTask.OptionalArguments)
                 {
                     if(MatchArgument(arg, optionalArg))
@@ -239,12 +269,15 @@ namespace CommandLine
                 state.Error = arg;
                 return COMMAND_LINE_EXIT_EXTRANEOUS_ARGUMENT;
             }
-            for(const auto& require: curTask.RequiredArguments)
+            if(state.ExplicitMode)
             {
-                if(MatchesAnyArgument(require.Name, resolvedRequired))
-                    continue;
-                state.Error = require.Name;
-                return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                for(const auto& require: curTask.RequiredArguments)
+                {
+                    if(MatchesAnyArgument(require.Name, resolvedRequired))
+                        continue;
+                    state.Error = require.Name;
+                    return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                }
             }
             resolvedRequired.insert(resolvedRequired.end(),
                                     _STD make_move_iterator(resolvedOptional.begin()),
@@ -359,6 +392,10 @@ namespace CommandLine
     
     int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks)
     {
+        if(tasks.empty())
+        {
+            return COMMAND_LINE_EXIT_NO_DEFAULT_TASK;
+        }
         _STD vector<_STD string> argsStack = ParseArgsStack(state.ArgC, state.ArgV);
         if(argsStack.size() == 0)
         {

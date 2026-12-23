@@ -79,8 +79,9 @@ namespace CommandLine
         int                MaxTasks;
         int                ArgC;
         const char* const* ArgV;
+        bool               ExplicitMode;
         
-        State(int argc, char** argv, int maxTasks = 1);
+        State(int argc, char** argv, bool explicitMode, int maxTasks = 1);
         
     };
     
