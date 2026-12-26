@@ -29,6 +29,7 @@
 #define LIBARGS_EXIT_BAD_INTEGER_INPUT   0xA006 /* state.Error = arg.Name, state.ErrorValue */
 #define LIBARGS_EXIT_BAD_FLOAT_INPUT     0xA007 /* state.Error = arg.Name, state.ErrorValue */
 #define LIBARGS_EXIT_UNKNOWN_TASK        0xA008 /* state.Error = task.Name */
+#define LIBARGS_EXIT_EXCEEDED_MAX_TASKS  0xA00A /* state.Error = task.Name */
 #define LIBARGS_EXIT_INTERNAL_ERROR      0xA009
 
 namespace CommandLine
@@ -115,6 +116,7 @@ namespace CommandLine
         
         mutable _STD string Error;
         mutable _STD string ErrorValue;
+        mutable int         TasksRun;
         const _STD string   AppName;
         
         const int          MaxTasks;

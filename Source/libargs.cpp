@@ -69,6 +69,7 @@ namespace CommandLine
         , ErrorValue("")
         , ExplicitMode(em)
         , AppName(name)
+        , TasksRun(0)
         , LoggingCb(lc ? lc : &_DefaultLoggingCallback)
     {
         
@@ -265,7 +266,7 @@ namespace CommandLine
                 {
                     WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
                 }
-                _PrintUsage(state, info, buffer, true, tasks.size() == 1);
+                _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode));
             }
             else
             {
@@ -278,7 +279,7 @@ namespace CommandLine
                     WRITEFMT("%s", "\nList of available commands:\n");
                     for(const auto& task: tasks)
                     {
-                        _PrintUsage(state, task, buffer, false, false);
+                        _PrintUsage(state, task, buffer, false, task.DefaultTask && !state.ExplicitMode);
                     }
                 }
             }
@@ -290,9 +291,12 @@ namespace CommandLine
             if(info.Executor == &DummyExecutorHelpTask)
             {
                 HelpList(state, info, tasks, arguments);
+                state.TasksRun++;
                 return 0;
             }
-            return info.Executor(arguments);
+            int result = info.Executor(arguments);
+            state.TasksRun++;
+            return result;
         }
         
         int ExecuteTask(const State& state, _STD vector<_STD string>& argsStack, const _STD vector<TaskInfo>& availableTasks)
@@ -302,43 +306,66 @@ namespace CommandLine
                 return LIBARGS_EXIT_OK;
             }
             _STD vector<TaskArgument> resolvedOptional{}, resolvedRequired{};
-            TaskInfo curTask;
-            if(availableTasks.size() == 1 && !state.ExplicitMode)
-            {
-                curTask = availableTasks[0];
-            }
-            else
-            {
-                _STD string task = argsStack.back();
-                argsStack.pop_back();
-                curTask = ResolveTask(availableTasks, task);
-            }
-            if(curTask.Name.length() == 0)
-            {
-                return LIBARGS_EXIT_UNKNOWN_TASK;
-            }
-            if(!state.ExplicitMode)
-            {
-                for(const auto& requiredArg: curTask.RequiredArguments)
-                {
-                    if(argsStack.empty())
-                    {
-                        state.Error = requiredArg.Name;
-                        return LIBARGS_EXIT_MISSING_ARGUMENT;
-                    }
-                    TaskArgument resolvedArg = requiredArg;
-                    int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
-                    if(parseResult != LIBARGS_EXIT_OK)
-                    {
-                        return parseResult;
-                    }
-                    resolvedRequired.push_back(resolvedArg);
-                }
-            }
+            TaskInfo curTask{};
             for(;;)
             {
                 if(argsStack.empty())
                     break;
+                if(state.TasksRun >= state.MaxTasks)
+                {
+                    return LIBARGS_EXIT_EXCEEDED_MAX_TASKS;
+                }
+                if(availableTasks.size() == 1)
+                {
+                    curTask = availableTasks[0];
+                }
+                else
+                {
+                    _STD string task = argsStack.back();
+                    curTask = ResolveTask(availableTasks, task);
+                    if(curTask.Name.empty())
+                    {
+                        if(!state.ExplicitMode && state.TasksRun == 0)
+                        {
+                            // Use default task
+                            for(const auto& t: availableTasks)
+                            {
+                                if(t.DefaultTask)
+                                {
+                                    curTask = t;
+                                    break;
+                                }
+                            }
+                        }
+                        if(curTask.Name.empty())
+                        {
+                            state.Error = task;
+                            return LIBARGS_EXIT_UNKNOWN_TASK;
+                        }
+                    }
+                    else
+                    {
+                        argsStack.pop_back();
+                    }
+                }
+                if(!state.ExplicitMode)
+                {
+                    for(const auto& requiredArg: curTask.RequiredArguments)
+                    {
+                        if(argsStack.empty())
+                        {
+                            state.Error = requiredArg.Name;
+                            return LIBARGS_EXIT_MISSING_ARGUMENT;
+                        }
+                        TaskArgument resolvedArg = requiredArg;
+                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                        if(parseResult != LIBARGS_EXIT_OK)
+                        {
+                            return parseResult;
+                        }
+                        resolvedRequired.push_back(resolvedArg);
+                    }
+                }
                 _STD string arg = argsStack.back();
                 argsStack.pop_back();
                 bool bResolvedThisArg = false;
@@ -570,6 +597,9 @@ namespace CommandLine
             case LIBARGS_EXIT_EXTRANEOUS_ARGUMENT:
                 WRITEFMT("\nExtraneous parameter: '%s'\n", state.Error.c_str());
                 return true;
+            case LIBARGS_EXIT_EXCEEDED_MAX_TASKS:
+                WRITEFMT("\nCannot run '%s' and remaining commands, reached max tasks\n", state.Error.c_str());
+                break;
             default:
                 break;
         }
