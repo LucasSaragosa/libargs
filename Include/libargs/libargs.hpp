@@ -129,14 +129,25 @@ namespace CommandLine
     };
     
     /**
-     Prints the usage of the given task to the console.
+     Runs the application executors matching any of the task info arguments, returning a LIBARGS EXIT macro.
+     */
+    int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks);
+    
+    /**
+     Prints the usage of the given task to the log.
      */
     void PrintUsage(const State& state, const TaskInfo& task, const _STD string& taskName);
     
     /**
-     Runs the application executors matching any of the task info arguments, returning a LIBARGS EXIT macro.
+     Prints the help list directly.
      */
-    int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks);
+    void PrintHelpList(const State& state, const _STD vector<TaskInfo>& tasks);
+    
+    /**
+     Prints the error and information returned by GuardedMain if not LIBARGS EXIT OK.
+     Returns if print help list should be called to show all commands (eg for an unknown command)
+     */
+    void PrintErrorInfo(const State& state, int error, bool bPrintUsageIfNeeded);
     
     /**
      Gets a string argument from its name.

@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <iostream>
 
+#define WRITEFMT(fmt, ...) { writ = snprintf(buffer, sizeof(buffer), fmt, __VA_ARGS__); state.LoggingCb(buffer, writ > 1024 ? 0 : writ); writ=0; }
+
 namespace CommandLine
 {
     
@@ -163,8 +165,6 @@ namespace CommandLine
             return 0;
         }
         
-#define WRITEFMT(fmt, ...) { writ = snprintf(buffer, sizeof(buffer), fmt, __VA_ARGS__); state.LoggingCb(buffer, writ > 1024 ? 0 : writ); writ=0; }
-        
         // can use buffer printing to as we create a std string dy buffer anyway
         static _STD string _ExplicitUsageValueType(const TaskArgument& arg, char (&buffer)[1024])
         {
@@ -262,8 +262,6 @@ namespace CommandLine
                 }
             }
         }
-        
-#undef WRITEFMT
         
         int PerformTaskExecutor(const State& state, const _STD vector<TaskArgument>& arguments,
                                 const TaskInfo& info, const _STD vector<TaskInfo>& tasks)
@@ -510,6 +508,44 @@ namespace CommandLine
     {
         char buffer[1024];
         _Impl::_PrintUsage(state, task, buffer, true);
+    }
+    
+    void PrintHelpList(const State& state, const _STD vector<TaskInfo>& tasks)
+    {
+        _Impl::HelpList(state, {}, tasks, {});
+    }
+    
+    bool PrintErrorInfo(const State& state, int error)
+    {
+        char buffer[1024];
+        int writ=0;
+        switch(error)
+        {
+            case LIBARGS_EXIT_UNKNOWN_TASK:
+                WRITEFMT("\nUnknown command '%s'\n", state.Error.c_str());
+                return true;
+            case LIBARGS_EXIT_BAD_FLOAT_INPUT:
+                WRITEFMT("\nAt parameter '%s': invalid float value '%s'\n", state.Error.c_str(), state.ErrorValue.c_str());
+                break;
+            case LIBARGS_EXIT_BAD_BOOLEAN_INPUT:
+                WRITEFMT("\nAt parameter '%s': invalid boolean value '%s'\n", state.Error.c_str(), state.ErrorValue.c_str());
+                break;
+            case LIBARGS_EXIT_BAD_INTEGER_INPUT:
+                WRITEFMT("\nAt parameter '%s': invalid integer value '%s'\n", state.Error.c_str(), state.ErrorValue.c_str());
+                break;
+            case LIBARGS_EXIT_MISSING_ARGUMENT:
+                WRITEFMT("\nUnsupplied required parameter: '%s'\n", state.Error.c_str());
+                break;
+            case LIBARGS_EXIT_DUPLICATE_ARGUMENT:
+                WRITEFMT("\nParameter specified more than once: '%s'\n", state.Error.c_str());
+                break;
+            case LIBARGS_EXIT_EXTRANEOUS_ARGUMENT:
+                WRITEFMT("\nExtraneous parameter: '%s'\n", state.Error.c_str());
+                break;
+            default:
+                break;
+        }
+        return false;
     }
     
     int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks)
