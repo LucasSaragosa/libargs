@@ -22,15 +22,15 @@
 
 #define LIBARGS_EXIT_OK                  0xA000
 #define LIBARGS_EXIT_NO_DEFAULT_TASK     0xA001
-#define LIBARGS_EXIT_DUPLICATE_ARGUMENT  0xA002 /* state.Error = arg.Name */
-#define LIBARGS_EXIT_EXTRANEOUS_ARGUMENT 0xA003 /* state.Error = arg.Name */
-#define LIBARGS_EXIT_MISSING_ARGUMENT    0xA004 /* state.Error = arg.Name */
+#define LIBARGS_EXIT_DUPLICATE_ARGUMENT  0xA002 /* state.Error = arg.Name, state.ErrorValue=task */
+#define LIBARGS_EXIT_EXTRANEOUS_ARGUMENT 0xA003 /* state.Error = arg.Name, state.ErrorValue=task */
+#define LIBARGS_EXIT_MISSING_ARGUMENT    0xA004 /* state.Error = arg.Name, state.ErrorValue=task*/
 #define LIBARGS_EXIT_BAD_BOOLEAN_INPUT   0xA005 /* state.Error = arg.Name, state.ErrorValue  */
 #define LIBARGS_EXIT_BAD_INTEGER_INPUT   0xA006 /* state.Error = arg.Name, state.ErrorValue */
 #define LIBARGS_EXIT_BAD_FLOAT_INPUT     0xA007 /* state.Error = arg.Name, state.ErrorValue */
 #define LIBARGS_EXIT_UNKNOWN_TASK        0xA008 /* state.Error = task.Name */
-#define LIBARGS_EXIT_EXCEEDED_MAX_TASKS  0xA00A /* state.Error = task.Name */
-#define LIBARGS_EXIT_INTERNAL_ERROR      0xA009
+#define LIBARGS_EXIT_EXCEEDED_MAX_TASKS  0xA009 /* state.Error = task.Name */
+#define LIBARGS_EXIT_INTERNAL_ERROR      0xA00A
 
 namespace CommandLine
 {
