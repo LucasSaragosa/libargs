@@ -587,13 +587,13 @@ namespace CommandLine
                 WRITEFMT("\nAt parameter '%s': invalid integer value '%s'\n", state.Error.c_str(), state.ErrorValue.c_str());
                 break;
             case LIBARGS_EXIT_MISSING_ARGUMENT:
-                WRITEFMT("\nUnsupplied required parameter: '%s'\n", state.Error.c_str());
+                WRITEFMT("\nFor command '%s': unsupplied required parameter: '%s'\n", state.ErrorValue.c_str(), state.Error.c_str());
                 return true;
             case LIBARGS_EXIT_DUPLICATE_ARGUMENT:
-                WRITEFMT("\nParameter specified more than once: '%s'\n", state.Error.c_str());
+                WRITEFMT("\nFor command '%s': parameter specified more than once: '%s'\n", state.ErrorValue.c_str(), state.Error.c_str());
                 break;
             case LIBARGS_EXIT_EXTRANEOUS_ARGUMENT:
-                WRITEFMT("\nExtraneous parameter: '%s'\n", state.Error.c_str());
+                WRITEFMT("\nFor command '%s': extraneous parameter: '%s'\n", state.ErrorValue.c_str(), state.Error.c_str());
                 return true;
             case LIBARGS_EXIT_EXCEEDED_MAX_TASKS:
                 WRITEFMT("\nCannot run '%s' and remaining commands, reached max tasks\n", state.Error.c_str());
