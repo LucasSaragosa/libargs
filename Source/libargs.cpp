@@ -351,6 +351,7 @@ namespace CommandLine
                     if(argsStack.empty())
                     {
                         state.Error = requiredArg.Name;
+                        state.ErrorValue = curTask.Name;
                         return LIBARGS_EXIT_MISSING_ARGUMENT;
                     }
                     TaskArgument resolvedArg = requiredArg;
@@ -376,6 +377,7 @@ namespace CommandLine
                             if(MatchesAnyArgument(arg, resolvedRequired))
                             {
                                 state.Error = arg;
+                                state.ErrorValue = curTask.Name;
                                 return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                             }
                             TaskArgument resolvedArg = requiredArg;
@@ -399,6 +401,7 @@ namespace CommandLine
                         if(MatchesAnyArgument(arg, resolvedOptional))
                         {
                             state.Error = arg;
+                            state.ErrorValue = curTask.Name;
                             return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                         }
                         TaskArgument resolvedArg = optionalArg;
@@ -420,6 +423,7 @@ namespace CommandLine
                     break;
                 }
                 state.Error = arg;
+                state.ErrorValue = curTask.Name;
                 return LIBARGS_EXIT_EXTRANEOUS_ARGUMENT;
             }
             if(state.ExplicitMode)
@@ -429,6 +433,7 @@ namespace CommandLine
                     if(MatchesAnyArgument(require.Name, resolvedRequired))
                         continue;
                     state.Error = require.Name;
+                    state.ErrorValue = curTask.Name;
                     return LIBARGS_EXIT_MISSING_ARGUMENT;
                 }
             }
@@ -454,6 +459,7 @@ namespace CommandLine
             }
             if(argsStack.size() == 0)
             {
+                state.ErrorValue = currentTask;
                 return LIBARGS_EXIT_MISSING_ARGUMENT;
             }
             if(arg.Type == ArgumentType::BOOL)
@@ -620,6 +626,7 @@ namespace CommandLine
                     if(!task.RequiredArguments.empty())
                     {
                         state.Error = task.RequiredArguments[0].Name;
+                        state.ErrorValue = task.Name;
                         return LIBARGS_EXIT_MISSING_ARGUMENT;
                     }
                     return _Impl::PerformTaskExecutor(state, {}, task, tasks);
