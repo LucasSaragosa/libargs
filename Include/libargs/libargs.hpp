@@ -150,6 +150,11 @@ namespace CommandLine
     bool PrintErrorInfo(const State& state, int error);
     
     /**
+     Helper. Combination of PrintErrorInfo and PrintHelpList. Expands to 'if printerror info then print help list'
+     */
+    void PrintErrorInfoAndUsage(const State& state, const _STD vector<TaskInfo>& tasks, int error);
+    
+    /**
      Gets a string argument from its name.
      */
     _STD string GetStringArgument(const std::vector<TaskArgument>& args, const _STD string& arg);

@@ -611,6 +611,14 @@ namespace CommandLine
         return LIBARGS_EXIT_OK;
     }
     
+    void PrintErrorInfoAndUsage(const State& state, const _STD vector<TaskInfo>& tasks, int error)
+    {
+        if(error != LIBARGS_EXIT_OK && PrintErrorInfo(state, error))
+        {
+            CommandLine::PrintHelpList(state, tasks);
+        }
+    }
+    
     TaskBuilder& TaskBuilder::HelpList(const _STD string& task, const _STD initializer_list<_STD string>& aliases)
     {
         _Cache.RequiredArguments.clear();
