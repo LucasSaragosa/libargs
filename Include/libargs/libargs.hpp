@@ -16,16 +16,20 @@
 #define _STD ::std::
 #endif
 
-#define COMMAND_LINE_EXIT_OK                  0xA000
-#define COMMAND_LINE_EXIT_NO_DEFAULT_TASK     0xA001
-#define COMMAND_LINE_EXIT_DUPLICATE_ARGUMENT  0xA002 /* state.Error = arg.Name */
-#define COMMAND_LINE_EXIT_EXTRANEOUS_ARGUMENT 0xA003 /* state.Error = arg.Name */
-#define COMMAND_LINE_EXIT_MISSING_ARGUMENT    0xA004 /* state.Error = arg.Name */
-#define COMMAND_LINE_EXIT_BAD_BOOLEAN_INPUT   0xA005 /* state.Error = arg.Name, state.ErrorValue  */
-#define COMMAND_LINE_EXIT_BAD_INTEGER_INPUT   0xA006 /* state.Error = arg.Name, state.ErrorValue */
-#define COMMAND_LINE_EXIT_BAD_FLOAT_INPUT     0xA007 /* state.Error = arg.Name, state.ErrorValue */
-#define COMMAND_LINE_EXIT_UNKNOWN_TASK        0xA008 /* state.Error = task.Name */
-#define COMMAND_LINE_EXIT_INTERNAL_ERROR      0xA009
+#ifndef LIBARGS_LOGGING_CALLBACK
+#define LIBARGS_LOGGING_CALLBACK(pChars, nBytes) { _STD fwrite(pChars, sizeof(*pChars), nBytes, stdout); }
+#endif
+
+#define LIBARGS_EXIT_OK                  0xA000
+#define LIBARGS_EXIT_NO_DEFAULT_TASK     0xA001
+#define LIBARGS_EXIT_DUPLICATE_ARGUMENT  0xA002 /* state.Error = arg.Name */
+#define LIBARGS_EXIT_EXTRANEOUS_ARGUMENT 0xA003 /* state.Error = arg.Name */
+#define LIBARGS_EXIT_MISSING_ARGUMENT    0xA004 /* state.Error = arg.Name */
+#define LIBARGS_EXIT_BAD_BOOLEAN_INPUT   0xA005 /* state.Error = arg.Name, state.ErrorValue  */
+#define LIBARGS_EXIT_BAD_INTEGER_INPUT   0xA006 /* state.Error = arg.Name, state.ErrorValue */
+#define LIBARGS_EXIT_BAD_FLOAT_INPUT     0xA007 /* state.Error = arg.Name, state.ErrorValue */
+#define LIBARGS_EXIT_UNKNOWN_TASK        0xA008 /* state.Error = task.Name */
+#define LIBARGS_EXIT_INTERNAL_ERROR      0xA009
 
 namespace CommandLine
 {
@@ -52,6 +56,7 @@ namespace CommandLine
     };
     
     using TaskExecutor = int (const _STD vector<TaskArgument>& args);
+    using LogCallback = void (const char* const pString, int nchars);
     
     struct TaskInfo
     {
@@ -67,6 +72,9 @@ namespace CommandLine
         
     };
     
+    /**
+     Use the TaskBuilder to build tasks into the given task array to pass into GuardedMain. Must call Name and Executor.
+     */
     class TaskBuilder
     {
     public:
@@ -82,6 +90,14 @@ namespace CommandLine
         TaskBuilder& Optional(const _STD string& name, int defaultValue, const _STD initializer_list<_STD string>& aliases = {});
         TaskBuilder& Optional(const _STD string& name, bool defaultValue, const _STD initializer_list<_STD string>& aliases = {});
         TaskBuilder& Optional(const _STD string& name, double defaultValue, const _STD initializer_list<_STD string>& aliases = {});
+        
+        /**
+         Sets this task as the help task which prints all tasks and argument information.
+         This just assigns the executor, displayed in english. Still provide name and if it
+         should be the default. Pass the name (and aliases) of the single optional argument
+         this task takes (the specific task to query about, else all are displayed).
+         */
+        TaskBuilder& HelpList(const _STD string& specificArg, const _STD initializer_list<_STD string>& aliases = {});
         
         void Build();
         
@@ -99,46 +115,58 @@ namespace CommandLine
         
         mutable _STD string Error;
         mutable _STD string ErrorValue;
+        const _STD string   AppName;
         
-        int                MaxTasks;
-        int                ArgC;
+        const int          MaxTasks;
+        const int          ArgC;
         const char* const* ArgV;
-        bool               ExplicitMode;
+        const bool         ExplicitMode;
+        LogCallback* const LoggingCb;
         
-        State(int argc, char** argv, bool explicitMode, int maxTasks = 1);
+        State(const _STD string& appName, int argc, char** argv,
+              bool explicitMode, int maxTasks = 1, LogCallback* pCustomLogCb = nullptr);
         
     };
     
+    /**
+     Prints the usage of the given task to the console.
+     */
+    void PrintUsage(const State& state, const TaskInfo& task, const _STD string& taskName);
+    
+    /**
+     Runs the application executors matching any of the task info arguments, returning a LIBARGS EXIT macro.
+     */
     int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks);
     
-    _STD string GetStringArgument(const std::vector<TaskArgument>& args, const _STD string& arg, const _STD string& def);
+    /**
+     Gets a string argument from its name.
+     */
+    _STD string GetStringArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
+    /**
+     Gets a integer argument from its name.
+     */
     int GetIntArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
+    /**
+     Gets a boolean argument from its name.
+     */
     bool GetBoolArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
-    bool GetFloatArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
+    /**
+     Gets a floating point argument from its name.
+     */
+    double GetFloatArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
+    /**
+     Returns if the given optional argument was passed in to this task.
+     */
     bool HasArgument(const std::vector<TaskArgument>& args, const _STD string& arg);
     
+    /**
+     Recursively gets all of the file paths inside the given directory path.
+     */
     _STD vector<_STD string> GetInputFiles(const _STD string& path);
-    
-    namespace _Impl
-    {
-        
-        _STD vector<_STD string> ParseArgsStack(int argc, const char* const* argv);
-        
-        bool MatchArgument(_STD string userArg, const TaskArgument& test);
-        
-        bool MatchesAnyArgument(_STD string userArg, const _STD vector<TaskArgument>& test);
-        
-        TaskInfo ResolveTask(const _STD vector<TaskInfo>& tasks, _STD string stackArg);
-        
-        int ParseUserArgument(const State& state, const _STD string& currentTask, TaskArgument& arg, _STD vector<_STD string>& argsStack);
-        
-        int ExecuteTask(const State& state, _STD vector<_STD string>& argsStack, const _STD vector<TaskInfo>& availableTasks);
-        
-    }
     
 }
 

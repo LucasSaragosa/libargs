@@ -9,9 +9,34 @@
 
 #include <filesystem>
 #include <algorithm>
+#include <iostream>
 
 namespace CommandLine
 {
+    
+    namespace _Impl
+    {
+        
+        _STD vector<_STD string> ParseArgsStack(int argc, const char* const* argv);
+        
+        bool MatchArgument(_STD string userArg, const TaskArgument& test);
+        
+        bool MatchesAnyArgument(_STD string userArg, const _STD vector<TaskArgument>& test);
+        
+        TaskInfo ResolveTask(const _STD vector<TaskInfo>& tasks, _STD string stackArg);
+        
+        int ParseUserArgument(const State& state, const _STD string& currentTask, TaskArgument& arg, _STD vector<_STD string>& argsStack);
+        
+        int ExecuteTask(const State& state, _STD vector<_STD string>& argsStack, const _STD vector<TaskInfo>& availableTasks);
+        
+        int DummyExecutorHelpTask(const _STD vector<TaskArgument>& arguments);
+        
+        void HelpList(const State& state, const TaskInfo& info, const _STD vector<TaskInfo>& tasks, const _STD vector<TaskArgument>& arguments);
+        
+        int PerformTaskExecutor(const State& state, const _STD vector<TaskArgument>& arguments,
+                                const TaskInfo& task, const _STD vector<TaskInfo>& tasks);
+        
+    }
     
     static bool _CompareCaseInsensitive(const _STD string& lhs, const _STD string& rhs)
     {
@@ -26,18 +51,28 @@ namespace CommandLine
         });
     }
     
-    State::State(int argc, char** argv, bool em, int maxTasks)
+    static void _DefaultLoggingCallback(const char* const pBytes, int nbytes)
+    {
+        if(nbytes && pBytes && nbytes < 1024*1024)
+        {
+            LIBARGS_LOGGING_CALLBACK(pBytes, nbytes);
+        }
+    }
+    
+    State::State(const _STD string& name, int argc, char** argv, bool em, int maxTasks, LogCallback* lc)
         : ArgC(argc)
         , ArgV(const_cast<const char*const*>(argv))
         , MaxTasks(maxTasks)
         , Error("")
         , ErrorValue("")
         , ExplicitMode(em)
+        , AppName(name)
+        , LoggingCb(lc ? lc : &_DefaultLoggingCallback)
     {
         
     }
     
-    bool HasArgument(const _STD vector<TaskArgument>& args, _STD string arg)
+    bool HasArgument(const _STD vector<TaskArgument>& args, const _STD string& arg)
     {
         for(const auto& test: args)
         {
@@ -47,7 +82,7 @@ namespace CommandLine
         return false;
     }
     
-    _STD string GetStringArgument(const _STD vector<TaskArgument>& args, _STD string arg)
+    _STD string GetStringArgument(const _STD vector<TaskArgument>& args, const _STD string& arg)
     {
         for(const auto& test: args)
         {
@@ -57,7 +92,7 @@ namespace CommandLine
         return "";
     }
     
-    int GetIntArgument(const _STD vector<TaskArgument>& args, _STD string arg)
+    int GetIntArgument(const _STD vector<TaskArgument>& args, const _STD string& arg)
     {
         for(const auto& test: args)
         {
@@ -67,7 +102,7 @@ namespace CommandLine
         return 0;
     }
     
-    double GetFloatArgument(const _STD vector<TaskArgument>& args, _STD string arg)
+    double GetFloatArgument(const _STD vector<TaskArgument>& args, const _STD string& arg)
     {
         for(const auto& test: args)
         {
@@ -77,7 +112,7 @@ namespace CommandLine
         return 0.0;
     }
     
-    bool GetBoolArgument(const _STD vector<TaskArgument>& args, _STD string arg)
+    bool GetBoolArgument(const _STD vector<TaskArgument>& args, const _STD string& arg)
     {
         for(const auto& test: args)
         {
@@ -89,7 +124,7 @@ namespace CommandLine
     
     _STD vector<_STD string> GetInputFiles(const _STD string& _path)
     {
-        namespace fs = std::filesystem;
+        namespace fs = _STD filesystem;
         fs::path path = _path;
         
         if (fs::is_regular_file(path))
@@ -123,15 +158,133 @@ namespace CommandLine
     namespace _Impl
     {
         
+        int DummyExecutorHelpTask(const _STD vector<TaskArgument>& arguments)
+        {
+            return 0;
+        }
+        
+#define WRITEFMT(fmt, ...) { writ = snprintf(buffer, sizeof(buffer), fmt, __VA_ARGS__); state.LoggingCb(buffer, writ > 1024 ? 0 : writ); writ=0; }
+        
+        // can use buffer printing to as we create a std string dy buffer anyway
+        static _STD string _ExplicitUsageValueType(const TaskArgument& arg, char (&buffer)[1024])
+        {
+            _STD string val = "???";
+            switch(arg.Type)
+            {
+                case ArgumentType::STRING:
+                    val = arg.StringValue.empty() ? "\"stringValue\"" : arg.StringValue.c_str();
+                    break;
+                case ArgumentType::INT:
+                    snprintf(buffer, sizeof(buffer), "%d", arg.IntValue);
+                    val = buffer;
+                    break;
+                case ArgumentType::FLOAT:
+                    snprintf(buffer, sizeof(buffer), "%lf", arg.FloatValue);
+                    val = buffer;
+                    break;
+                case ArgumentType::BOOL:
+                    val = "yes/no";
+                    break;
+                default:
+                    break;
+            }
+            return val;
+        }
+        
+        static void _PrintUsage(const State& state, const TaskInfo& task, char (&buffer)[1024], const bool bPrintUsgStr)
+        {
+            int writ = 0;
+            if(bPrintUsgStr)
+            {
+                WRITEFMT("Usage:\n\t %s %s", state.AppName.c_str(), task.Name.c_str());
+            }
+            else
+            {
+                WRITEFMT("\t%s %s", state.AppName.c_str(), task.Name.c_str());
+            }
+            if(state.ExplicitMode)
+            {
+                for(const auto& req: task.RequiredArguments)
+                {
+                    WRITEFMT(" <%s> %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
+                }
+                for(const auto& req: task.OptionalArguments)
+                {
+                    if(req.Type == ArgumentType::BOOL)
+                    {
+                        WRITEFMT(" [%s]", req.Name.c_str());
+                    }
+                    else
+                    {
+                        WRITEFMT(" [%s] %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
+                    }
+                }
+                WRITEFMT("%s", "\n\n");
+            }
+            else
+            {
+                for(const auto& req: task.RequiredArguments)
+                {
+                    WRITEFMT(" <%s>", req.Name.c_str());
+                }
+                for(const auto& req: task.OptionalArguments)
+                {
+                    WRITEFMT(" [%s]", req.Name.c_str());
+                }
+                WRITEFMT("%s", "\n\n");
+            }
+        }
+        
+        void HelpList(const State& state, const TaskInfo& info, const _STD vector<TaskInfo>& tasks, const _STD vector<TaskArgument>& arguments)
+        {
+            // Any too large just skip
+            char buffer[1024];
+            int writ = 0;
+            const bool bSpecificTask = info.OptionalArguments.size() == 1 && HasArgument(arguments, info.OptionalArguments[0].Name);
+            if(bSpecificTask)
+            {
+                if(info.Desc.empty())
+                {
+                    WRITEFMT("\n\n%s\n", info.Name.c_str());
+                }
+                else
+                {
+                    WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
+                }
+                _PrintUsage(state, info, buffer, true);
+            }
+            else
+            {
+                WRITEFMT("%s", "\nList of available commands:\n");
+                for(const auto& task: tasks)
+                {
+                    _PrintUsage(state, task, buffer, false);
+                }
+            }
+        }
+        
+#undef WRITEFMT
+        
+        int PerformTaskExecutor(const State& state, const _STD vector<TaskArgument>& arguments,
+                                const TaskInfo& info, const _STD vector<TaskInfo>& tasks)
+        {
+            if(info.Executor == &DummyExecutorHelpTask)
+            {
+                HelpList(state, info, tasks, arguments);
+                return 0;
+            }
+            return info.Executor(arguments);
+        }
+        
         int ExecuteTask(const State& state, _STD vector<_STD string>& argsStack, const _STD vector<TaskInfo>& availableTasks)
         {
             if(argsStack.empty())
             {
-                return COMMAND_LINE_EXIT_OK;
+                return LIBARGS_EXIT_OK;
             }
             _STD vector<TaskArgument> resolvedOptional{}, resolvedRequired{};
             TaskInfo curTask;
-            if(availableTasks.size() == 1)
+            if(availableTasks.size() == 1 && !state.ExplicitMode)
             {
                 curTask = availableTasks[0];
             }
@@ -143,7 +296,7 @@ namespace CommandLine
             }
             if(curTask.Name.length() == 0)
             {
-                return COMMAND_LINE_EXIT_UNKNOWN_TASK;
+                return LIBARGS_EXIT_UNKNOWN_TASK;
             }
             if(!state.ExplicitMode)
             {
@@ -152,11 +305,11 @@ namespace CommandLine
                     if(argsStack.empty())
                     {
                         state.Error = requiredArg.Name;
-                        return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                        return LIBARGS_EXIT_MISSING_ARGUMENT;
                     }
                     TaskArgument resolvedArg = requiredArg;
                     int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
-                    if(parseResult != COMMAND_LINE_EXIT_OK)
+                    if(parseResult != LIBARGS_EXIT_OK)
                     {
                         return parseResult;
                     }
@@ -179,11 +332,11 @@ namespace CommandLine
                             if(MatchesAnyArgument(arg, resolvedRequired))
                             {
                                 state.Error = arg;
-                                return COMMAND_LINE_EXIT_DUPLICATE_ARGUMENT;
+                                return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                             }
                             TaskArgument resolvedArg = requiredArg;
                             int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
-                            if(parseResult != COMMAND_LINE_EXIT_OK)
+                            if(parseResult != LIBARGS_EXIT_OK)
                             {
                                 return parseResult;
                             }
@@ -202,11 +355,11 @@ namespace CommandLine
                         if(MatchesAnyArgument(arg, resolvedOptional))
                         {
                             state.Error = arg;
-                            return COMMAND_LINE_EXIT_DUPLICATE_ARGUMENT;
+                            return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                         }
                         TaskArgument resolvedArg = optionalArg;
                         int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
-                        if(parseResult != COMMAND_LINE_EXIT_OK)
+                        if(parseResult != LIBARGS_EXIT_OK)
                         {
                             return parseResult;
                         }
@@ -219,11 +372,11 @@ namespace CommandLine
                     continue;
                 if(ResolveTask(availableTasks, arg).Name.length())
                 {
-                    argsStack.push_back(std::move(arg));
+                    argsStack.push_back(_STD move(arg));
                     break;
                 }
                 state.Error = arg;
-                return COMMAND_LINE_EXIT_EXTRANEOUS_ARGUMENT;
+                return LIBARGS_EXIT_EXTRANEOUS_ARGUMENT;
             }
             if(state.ExplicitMode)
             {
@@ -232,13 +385,13 @@ namespace CommandLine
                     if(MatchesAnyArgument(require.Name, resolvedRequired))
                         continue;
                     state.Error = require.Name;
-                    return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                    return LIBARGS_EXIT_MISSING_ARGUMENT;
                 }
             }
             resolvedRequired.insert(resolvedRequired.end(),
                                     _STD make_move_iterator(resolvedOptional.begin()),
                                     _STD make_move_iterator(resolvedOptional.end()));
-            return curTask.Executor(resolvedRequired);
+            return PerformTaskExecutor(state, resolvedRequired, curTask, availableTasks);
         }
         
         TaskInfo ResolveTask(const _STD vector<TaskInfo>& tasks, _STD string stackArg)
@@ -253,25 +406,32 @@ namespace CommandLine
         {
             if(arg.Type == ArgumentType::NONE)
             {
-                return COMMAND_LINE_EXIT_OK;
+                return LIBARGS_EXIT_OK;
             }
             if(argsStack.size() == 0)
             {
-                return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                return LIBARGS_EXIT_MISSING_ARGUMENT;
             }
             if(arg.Type == ArgumentType::BOOL)
             {
-                _STD string boolVal = argsStack.back();
-                argsStack.pop_back();
-                if(boolVal[0] == 't' || boolVal[0] == 'T' ||  boolVal[0] == 'y' || boolVal[0] == 'Y')
-                    arg.BoolValue = true;
-                else if(boolVal[0] == 'f' || boolVal[0] == 'F' ||  boolVal[0] == 'n' || boolVal[0] == 'N')
-                    arg.BoolValue = false;
+                if(state.ExplicitMode)
+                {
+                    _STD string boolVal = argsStack.back();
+                    argsStack.pop_back();
+                    if(boolVal[0] == 't' || boolVal[0] == 'T' ||  boolVal[0] == 'y' || boolVal[0] == 'Y')
+                        arg.BoolValue = true;
+                    else if(boolVal[0] == 'f' || boolVal[0] == 'F' ||  boolVal[0] == 'n' || boolVal[0] == 'N')
+                        arg.BoolValue = false;
+                    else
+                    {
+                        state.ErrorValue = boolVal;
+                        state.Error = currentTask;
+                        return LIBARGS_EXIT_BAD_BOOLEAN_INPUT;
+                    }
+                }
                 else
                 {
-                    state.ErrorValue = boolVal;
-                    state.Error = currentTask;
-                    return COMMAND_LINE_EXIT_BAD_BOOLEAN_INPUT;
+                    arg.BoolValue = !arg.BoolValue;
                 }
             }
             else if(arg.Type == ArgumentType::INT)
@@ -283,7 +443,7 @@ namespace CommandLine
                 {
                     state.ErrorValue = intVal;
                     state.Error = currentTask;
-                    return COMMAND_LINE_EXIT_BAD_INTEGER_INPUT;
+                    return LIBARGS_EXIT_BAD_INTEGER_INPUT;
                 }
                 arg.IntValue = val;
             }
@@ -296,7 +456,7 @@ namespace CommandLine
                 {
                     state.ErrorValue = intVal;
                     state.Error = currentTask;
-                    return COMMAND_LINE_EXIT_BAD_FLOAT_INPUT;
+                    return LIBARGS_EXIT_BAD_FLOAT_INPUT;
                 }
                 arg.FloatValue = val;
             }
@@ -309,9 +469,9 @@ namespace CommandLine
             else
             {
                 state.Error = "Corrupt memory";
-                return COMMAND_LINE_EXIT_INTERNAL_ERROR;
+                return LIBARGS_EXIT_INTERNAL_ERROR;
             }
-            return COMMAND_LINE_EXIT_OK;
+            return LIBARGS_EXIT_OK;
         }
         
         bool MatchesAnyArgument(_STD string userArg, const _STD vector<TaskArgument>& test)
@@ -346,11 +506,17 @@ namespace CommandLine
         return args;
     }
     
+    void PrintUsage(const State& state, const TaskInfo& task, const _STD string& taskName)
+    {
+        char buffer[1024];
+        _Impl::_PrintUsage(state, task, buffer, true);
+    }
+    
     int GuardedMain(const State& state, const _STD vector<TaskInfo>& tasks)
     {
         if(tasks.empty())
         {
-            return COMMAND_LINE_EXIT_NO_DEFAULT_TASK;
+            return LIBARGS_EXIT_NO_DEFAULT_TASK;
         }
         _STD vector<_STD string> argsStack = ParseArgsStack(state.ArgC, state.ArgV);
         if(argsStack.size() == 0)
@@ -362,23 +528,31 @@ namespace CommandLine
                     if(!task.RequiredArguments.empty())
                     {
                         state.Error = task.RequiredArguments[0].Name;
-                        return COMMAND_LINE_EXIT_MISSING_ARGUMENT;
+                        return LIBARGS_EXIT_MISSING_ARGUMENT;
                     }
-                    return task.Executor({});
+                    return _Impl::PerformTaskExecutor(state, {}, task, tasks);
                 }
             }
-            return COMMAND_LINE_EXIT_NO_DEFAULT_TASK;
+            return LIBARGS_EXIT_NO_DEFAULT_TASK;
         }
         else
         {
             while(argsStack.size())
             {
                 int result = _Impl::ExecuteTask(state, argsStack, tasks);
-                if(result != COMMAND_LINE_EXIT_OK)
+                if(result != LIBARGS_EXIT_OK)
                     return result;
             }
         }
-        return COMMAND_LINE_EXIT_OK;
+        return LIBARGS_EXIT_OK;
+    }
+    
+    TaskBuilder& TaskBuilder::HelpList(const _STD string& task, const _STD initializer_list<_STD string>& aliases)
+    {
+        _Cache.RequiredArguments.clear();
+        _Cache.OptionalArguments.clear();
+        Optional(task, "", aliases);
+        return Executor(&_Impl::DummyExecutorHelpTask);
     }
     
     TaskBuilder& TaskBuilder::Default()
@@ -461,7 +635,7 @@ namespace CommandLine
     
     void TaskBuilder::Build()
     {
-        _TaskArray.push_back(std::move(_Cache));
+        _TaskArray.push_back(_STD move(_Cache));
     }
     
     TaskBuilder::TaskBuilder(_STD vector<CommandLine::TaskInfo> &tasks) : _TaskArray(tasks), _Cache{}
