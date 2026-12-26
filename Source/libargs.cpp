@@ -563,13 +563,13 @@ namespace CommandLine
                 break;
             case LIBARGS_EXIT_MISSING_ARGUMENT:
                 WRITEFMT("\nUnsupplied required parameter: '%s'\n", state.Error.c_str());
-                break;
+                return true;
             case LIBARGS_EXIT_DUPLICATE_ARGUMENT:
                 WRITEFMT("\nParameter specified more than once: '%s'\n", state.Error.c_str());
                 break;
             case LIBARGS_EXIT_EXTRANEOUS_ARGUMENT:
                 WRITEFMT("\nExtraneous parameter: '%s'\n", state.Error.c_str());
-                break;
+                return true;
             default:
                 break;
         }
