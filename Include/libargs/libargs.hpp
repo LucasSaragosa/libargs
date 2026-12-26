@@ -147,7 +147,7 @@ namespace CommandLine
      Prints the error and information returned by GuardedMain if not LIBARGS EXIT OK.
      Returns if print help list should be called to show all commands (eg for an unknown command)
      */
-    void PrintErrorInfo(const State& state, int error, bool bPrintUsageIfNeeded);
+    bool PrintErrorInfo(const State& state, int error);
     
     /**
      Gets a string argument from its name.
