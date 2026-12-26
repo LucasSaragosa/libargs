@@ -191,16 +191,30 @@ namespace CommandLine
             return val;
         }
         
-        static void _PrintUsage(const State& state, const TaskInfo& task, char (&buffer)[1024], const bool bPrintUsgStr)
+        static void _PrintUsage(const State& state, const TaskInfo& task, char (&buffer)[1024], const bool bPrintUsgStr, const bool bSingular)
         {
             int writ = 0;
-            if(bPrintUsgStr)
+            if(bSingular)
             {
-                WRITEFMT("Usage:\n\t %s %s", state.AppName.c_str(), task.Name.c_str());
+                if(bPrintUsgStr)
+                {
+                    WRITEFMT("Usage:\n\t %s", state.AppName.c_str());
+                }
+                else
+                {
+                    WRITEFMT("\t%s", state.AppName.c_str());
+                }
             }
             else
             {
-                WRITEFMT("\t%s %s", state.AppName.c_str(), task.Name.c_str());
+                if(bPrintUsgStr)
+                {
+                    WRITEFMT("Usage:\n\t %s %s", state.AppName.c_str(), task.Name.c_str());
+                }
+                else
+                {
+                    WRITEFMT("\t%s %s", state.AppName.c_str(), task.Name.c_str());
+                }
             }
             if(state.ExplicitMode)
             {
@@ -251,14 +265,21 @@ namespace CommandLine
                 {
                     WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
                 }
-                _PrintUsage(state, info, buffer, true);
+                _PrintUsage(state, info, buffer, true, tasks.size() == 1);
             }
             else
             {
-                WRITEFMT("%s", "\nList of available commands:\n");
-                for(const auto& task: tasks)
+                if(tasks.size() == 1)
                 {
-                    _PrintUsage(state, task, buffer, false);
+                    _PrintUsage(state, tasks[0], buffer, true, true);
+                }
+                else
+                {
+                    WRITEFMT("%s", "\nList of available commands:\n");
+                    for(const auto& task: tasks)
+                    {
+                        _PrintUsage(state, task, buffer, false, false);
+                    }
                 }
             }
         }
@@ -504,10 +525,17 @@ namespace CommandLine
         return args;
     }
     
-    void PrintUsage(const State& state, const TaskInfo& task, const _STD string& taskName)
+    void PrintUsage(const State& state, const _STD vector<TaskInfo>& tasks, const _STD string& taskName)
     {
         char buffer[1024];
-        _Impl::_PrintUsage(state, task, buffer, true);
+        for(const auto& task : tasks)
+        {
+            if(_CompareCaseInsensitive(task.Name, taskName))
+            {
+                _Impl::_PrintUsage(state, task, buffer, true, tasks.size() == 1);
+                return;
+            }
+        }
     }
     
     void PrintHelpList(const State& state, const _STD vector<TaskInfo>& tasks)

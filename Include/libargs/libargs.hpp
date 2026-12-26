@@ -136,7 +136,7 @@ namespace CommandLine
     /**
      Prints the usage of the given task to the log.
      */
-    void PrintUsage(const State& state, const TaskInfo& task, const _STD string& taskName);
+    void PrintUsage(const State& state, const _STD vector<TaskInfo>& tasks, const _STD string& task);
     
     /**
      Prints the help list directly.
