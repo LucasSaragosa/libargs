@@ -202,7 +202,7 @@ namespace CommandLine
             {
                 if(bPrintUsgStr)
                 {
-                    WRITEFMT("Usage:\n\t %s", state.AppName.c_str());
+                    WRITEFMT("Usage:\n\t%s", state.AppName.c_str());
                 }
                 else
                 {
@@ -213,7 +213,7 @@ namespace CommandLine
             {
                 if(bPrintUsgStr)
                 {
-                    WRITEFMT("Usage:\n\t %s %s", state.AppName.c_str(), task.Name.c_str());
+                    WRITEFMT("Usage:\n\t%s %s", state.AppName.c_str(), task.Name.c_str());
                 }
                 else
                 {
@@ -270,14 +270,7 @@ namespace CommandLine
                 TaskInfo info = queryTask.empty() ? TaskInfo{} : ResolveTask(tasks, queryTask);
                 if(!info.Name.empty())
                 {
-                    if(info.Desc.empty())
-                    {
-                        WRITEFMT("Command: %s %s\n", state.AppName.c_str(), info.Name.c_str());
-                    }
-                    else
-                    {
-                        WRITEFMT("Command: %s %s - %s\n", state.AppName.c_str(), info.Name.c_str(), info.Desc.c_str());
-                    }
+                    WRITEFMT("Command: %s %s\n", state.AppName.c_str(), info.Name.c_str());
                     _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
                 }
                 else
