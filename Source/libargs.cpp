@@ -192,7 +192,8 @@ namespace CommandLine
             return val;
         }
         
-        static void _PrintUsage(const State& state, const TaskInfo& task, char (&buffer)[1024], const bool bPrintUsgStr, const bool bSingular)
+        static void _PrintUsage(const State& state, const TaskInfo& task, char (&buffer)[1024],
+                                const bool bPrintUsgStr, const bool bSingular, const bool bTwoTasks)
         {
             int writ = 0;
             if(bSingular)
@@ -217,33 +218,36 @@ namespace CommandLine
                     WRITEFMT("\t%s %s", state.AppName.c_str(), task.Name.c_str());
                 }
             }
-            if(state.ExplicitMode)
+            if(task.Executor != &DummyExecutorHelpTask || !bTwoTasks)
             {
-                for(const auto& req: task.RequiredArguments)
+                if(state.ExplicitMode)
                 {
-                    WRITEFMT(" <%s> %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
+                    for(const auto& req: task.RequiredArguments)
+                    {
+                        WRITEFMT(" <%s> %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
+                    }
+                    for(const auto& req: task.OptionalArguments)
+                    {
+                        if(req.Type == ArgumentType::BOOL)
+                        {
+                            WRITEFMT(" [%s]", req.Name.c_str());
+                        }
+                        else
+                        {
+                            WRITEFMT(" [%s] %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
+                        }
+                    }
                 }
-                for(const auto& req: task.OptionalArguments)
+                else
                 {
-                    if(req.Type == ArgumentType::BOOL)
+                    for(const auto& req: task.RequiredArguments)
+                    {
+                        WRITEFMT(" <%s>", req.Name.c_str());
+                    }
+                    for(const auto& req: task.OptionalArguments)
                     {
                         WRITEFMT(" [%s]", req.Name.c_str());
                     }
-                    else
-                    {
-                        WRITEFMT(" [%s] %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
-                    }
-                }
-            }
-            else
-            {
-                for(const auto& req: task.RequiredArguments)
-                {
-                    WRITEFMT(" <%s>", req.Name.c_str());
-                }
-                for(const auto& req: task.OptionalArguments)
-                {
-                    WRITEFMT(" [%s]", req.Name.c_str());
                 }
             }
             if(!task.Desc.empty())
@@ -258,7 +262,9 @@ namespace CommandLine
             // Any too large just skip
             char buffer[1024];
             int writ = 0;
-            const bool bSpecificTask = info.OptionalArguments.size() == 1 && HasArgument(arguments, info.OptionalArguments[0].Name);
+            const bool bSpecificTask = (info.OptionalArguments.size() == 1
+                                        && HasArgument(arguments, info.OptionalArguments[0].Name)
+                                        ) || 0;
             if(bSpecificTask)
             {
                 if(info.Desc.empty())
@@ -269,28 +275,20 @@ namespace CommandLine
                 {
                     WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
                 }
-                _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode));
+                _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
             }
             else if(!tasks.empty())
             {
                 if(tasks.size() == 1)
                 {
-                    _PrintUsage(state, tasks[0], buffer, true, true);
-                }
-                else if(tasks.size() == 2 && tasks[0].Executor == &DummyExecutorHelpTask)
-                {
-                    HelpList(state, tasks[1], tasks, arguments);
-                }
-                else if(tasks.size() == 2 && tasks[1].Executor == &DummyExecutorHelpTask)
-                {
-                    HelpList(state, tasks[0], tasks, arguments);
+                    _PrintUsage(state, tasks[0], buffer, true, true, false);
                 }
                 else
                 {
                     WRITEFMT("%s", "\nList of available commands:\n");
                     for(const auto& task: tasks)
                     {
-                        _PrintUsage(state, task, buffer, false, task.DefaultTask && !state.ExplicitMode);
+                        _PrintUsage(state, task, buffer, false, task.DefaultTask && !state.ExplicitMode, tasks.size() == 2);
                     }
                 }
             }
@@ -574,7 +572,7 @@ namespace CommandLine
         {
             if(_CompareCaseInsensitive(task.Name, taskName))
             {
-                _Impl::_PrintUsage(state, task, buffer, true, tasks.size() == 1);
+                _Impl::_PrintUsage(state, task, buffer, true, tasks.size() == 1, tasks.size() == 2);
                 return;
             }
         }
