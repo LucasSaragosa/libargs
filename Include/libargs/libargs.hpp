@@ -93,7 +93,7 @@ namespace CommandLine
         TaskBuilder& Optional(const _STD string& name, int defaultValue, const _STD initializer_list<_STD string>& aliases = {});
         TaskBuilder& Optional(const _STD string& name, bool defaultValue, const _STD initializer_list<_STD string>& aliases = {});
         TaskBuilder& Optional(const _STD string& name, double defaultValue, const _STD initializer_list<_STD string>& aliases = {});
-        
+
         /**
          Sets this task as the help task which prints all tasks and argument information.
          This just assigns the executor, displayed in english. Still provide name and if it
@@ -103,6 +103,15 @@ namespace CommandLine
         TaskBuilder& HelpList(const _STD string& specificArg, const _STD initializer_list<_STD string>& aliases = {});
         
         void Build();
+    
+        // for string literals, const char* ,const char[N] and no nullptrs
+        template <typename T>
+        TaskBuilder& Optional(const _STD string&, T*, const _STD initializer_list<_STD string>& aliases = {}) = delete;
+        
+        TaskBuilder& Optional(const _STD string&, _STD nullptr_t, const _STD initializer_list<_STD string>& aliases = {}) = delete;
+        
+        template <>
+        inline TaskBuilder& Optional<const char>(const _STD string&, const char*, const _STD initializer_list<_STD string>& aliases);
         
     private:
         
@@ -188,6 +197,15 @@ namespace CommandLine
      */
     _STD vector<_STD string> GetInputFiles(const _STD string& path);
     
+}
+
+// ** INLINES **
+
+template <>
+inline CommandLine::TaskBuilder& CommandLine::TaskBuilder::Optional<const char>(const _STD string& n,
+            const char* v, const _STD initializer_list<_STD string>& aliases)
+{
+    return Optional(n, _STD string(v), aliases);
 }
 
 #endif
