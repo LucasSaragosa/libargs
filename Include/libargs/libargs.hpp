@@ -30,7 +30,8 @@
 #define LIBARGS_EXIT_BAD_FLOAT_INPUT     0xA007 /* state.Error = arg.Name, state.ErrorValue */
 #define LIBARGS_EXIT_UNKNOWN_TASK        0xA008 /* state.Error = task.Name */
 #define LIBARGS_EXIT_EXCEEDED_MAX_TASKS  0xA009 /* state.Error = task.Name */
-#define LIBARGS_EXIT_INTERNAL_ERROR      0xA00A
+#define LIBARGS_EXIT_DUPLICATE_TASK      0xA00A /* two same task names / more than one default*/
+#define LIBARGS_EXIT_INTERNAL_ERROR      0xA00B
 
 namespace CommandLine
 {

@@ -627,6 +627,36 @@ namespace CommandLine
         {
             return LIBARGS_EXIT_NO_DEFAULT_TASK;
         }
+        {
+            bool bHasDefaultTask = false;
+            for(const auto& task : tasks)
+            {
+                if(task.DefaultTask)
+                {
+                    if(bHasDefaultTask)
+                    {
+                        return LIBARGS_EXIT_DUPLICATE_TASK;
+                    }
+                    bHasDefaultTask = true;
+                }
+                bool bFound = false;
+                for(const auto& taskInner : tasks)
+                {
+                    if(_CompareCaseInsensitive(taskInner.Name, task.Name))
+                    {
+                        if(bFound)
+                        {
+                            state.Error = taskInner.Name;
+                            return LIBARGS_EXIT_DUPLICATE_TASK;
+                        }
+                        else
+                        {
+                            bFound = true;
+                        }
+                    }
+                }
+            }
+        }
         _STD vector<_STD string> argsStack = ParseArgsStack(state.ArgC, state.ArgV);
         if(argsStack.size() == 0)
         {
