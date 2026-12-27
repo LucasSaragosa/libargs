@@ -276,7 +276,7 @@ namespace CommandLine
                     }
                     else
                     {
-                        WRITEFMT("Command: %s %s - %s\n", state.AppName.c_str(),info.Name.c_str(), info.Desc.c_str());
+                        WRITEFMT("Command: %s %s - %s\n", state.AppName.c_str(), info.Name.c_str(), info.Desc.c_str());
                     }
                     _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
                 }
@@ -414,7 +414,7 @@ namespace CommandLine
                                 return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                             }
                             TaskArgument resolvedArg = requiredArg;
-                            int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, true);
+                            int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, false);
                             if(parseResult != LIBARGS_EXIT_OK)
                             {
                                 return parseResult;
@@ -438,7 +438,7 @@ namespace CommandLine
                             return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                         }
                         TaskArgument resolvedArg = optionalArg;
-                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, true);
+                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, false);
                         if(parseResult != LIBARGS_EXIT_OK)
                         {
                             return parseResult;
