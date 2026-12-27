@@ -384,6 +384,7 @@ namespace CommandLine
             if(!state.ExplicitMode && curTask.OptionalArguments.size() == 1
                && curTask.OptionalArguments[0].Type != ArgumentType::BOOL
                && curTask.OptionalArguments[0].Type != ArgumentType::NONE
+               && !argsStack.empty()
                && !MatchArgument(argsStack.back(), curTask.OptionalArguments[0]))
             {
                 TaskArgument resolvedArg = curTask.OptionalArguments[0];
