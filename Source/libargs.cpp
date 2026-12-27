@@ -234,7 +234,6 @@ namespace CommandLine
                         WRITEFMT(" [%s] %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
                     }
                 }
-                WRITEFMT("%s", "\n\n");
             }
             else
             {
@@ -246,8 +245,12 @@ namespace CommandLine
                 {
                     WRITEFMT(" [%s]", req.Name.c_str());
                 }
-                WRITEFMT("%s", "\n\n");
             }
+            if(!task.Desc.empty())
+            {
+                WRITEFMT("\n\t%s", task.Desc.c_str());
+            }
+            WRITEFMT("%s", "\n\n");
         }
         
         void HelpList(const State& state, const TaskInfo& info, const _STD vector<TaskInfo>& tasks, const _STD vector<TaskArgument>& arguments)
@@ -268,11 +271,19 @@ namespace CommandLine
                 }
                 _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode));
             }
-            else
+            else if(!tasks.empty())
             {
                 if(tasks.size() == 1)
                 {
                     _PrintUsage(state, tasks[0], buffer, true, true);
+                }
+                else if(tasks.size() == 2 && tasks[0].Executor == &DummyExecutorHelpTask)
+                {
+                    HelpList(state, tasks[1], tasks, arguments);
+                }
+                else if(tasks.size() == 2 && tasks[1].Executor == &DummyExecutorHelpTask)
+                {
+                    HelpList(state, tasks[0], tasks, arguments);
                 }
                 else
                 {
