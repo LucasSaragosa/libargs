@@ -257,25 +257,31 @@ namespace CommandLine
             WRITEFMT("%s", "\n\n");
         }
         
-        void HelpList(const State& state, const TaskInfo& info, const _STD vector<TaskInfo>& tasks, const _STD vector<TaskArgument>& arguments)
+        void HelpList(const State& state, const TaskInfo& helpTask, const _STD vector<TaskInfo>& tasks, const _STD vector<TaskArgument>& arguments)
         {
             // Any too large just skip
             char buffer[1024];
             int writ = 0;
-            const bool bSpecificTask = (info.OptionalArguments.size() == 1
-                                        && HasArgument(arguments, info.OptionalArguments[0].Name)
-                                        ) || 0;
-            if(bSpecificTask)
+            if(helpTask.OptionalArguments.size() == 1 && !arguments.empty())
             {
-                if(info.Desc.empty())
+                const _STD string queryTask = GetStringArgument(arguments, helpTask.OptionalArguments[0].Name);
+                TaskInfo info = queryTask.empty() ? TaskInfo{} : ResolveTask(tasks, queryTask);
+                if(!info.Name.empty())
                 {
-                    WRITEFMT("\n\n%s\n", info.Name.c_str());
+                    if(info.Desc.empty())
+                    {
+                        WRITEFMT("\n\n%s\n", info.Name.c_str());
+                    }
+                    else
+                    {
+                        WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
+                    }
+                    _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
                 }
                 else
                 {
-                    WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
+                    WRITEFMT("\n\nAt command '%s' - unknown task '%s'\n", helpTask.Name.c_str(), queryTask.c_str());
                 }
-                _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
             }
             else if(!tasks.empty())
             {
