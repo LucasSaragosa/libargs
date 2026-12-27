@@ -494,6 +494,7 @@ namespace CommandLine
             if(argsStack.size() == 0)
             {
                 state.ErrorValue = currentTask;
+                state.Error = arg.Name;
                 return LIBARGS_EXIT_MISSING_ARGUMENT;
             }
             if(arg.Type == ArgumentType::BOOL)
