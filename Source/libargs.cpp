@@ -272,17 +272,17 @@ namespace CommandLine
                 {
                     if(info.Desc.empty())
                     {
-                        WRITEFMT("\n\n%s\n", info.Name.c_str());
+                        WRITEFMT("Command: %s %s\n", state.AppName.c_str(), info.Name.c_str());
                     }
                     else
                     {
-                        WRITEFMT("\n\n%s - %s\n", info.Name.c_str(), info.Desc.c_str());
+                        WRITEFMT("Command: %s %s - %s\n", state.AppName.c_str(),info.Name.c_str(), info.Desc.c_str());
                     }
                     _PrintUsage(state, info, buffer, true, tasks.size() == 1 || (info.DefaultTask && !state.ExplicitMode), tasks.size() == 2);
                 }
                 else
                 {
-                    WRITEFMT("\n\nAt command '%s' - unknown task '%s'\n", helpTask.Name.c_str(), queryTask.c_str());
+                    WRITEFMT("At command '%s' - unknown task '%s'\n", helpTask.Name.c_str(), queryTask.c_str());
                 }
             }
             else if(!tasks.empty())
