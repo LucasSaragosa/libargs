@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <algorithm>
 #include <iostream>
+#include <set>
 
 #define WRITEFMT(fmt, ...) { writ = snprintf(buffer, sizeof(buffer), fmt, __VA_ARGS__); state.LoggingCb(buffer, writ > 1024 ? 0 : writ); writ=0; }
 
@@ -27,7 +28,8 @@ namespace CommandLine
         
         TaskInfo ResolveTask(const _STD vector<TaskInfo>& tasks, _STD string stackArg);
         
-        int ParseUserArgument(const State& state, const _STD string& currentTask, TaskArgument& arg, _STD vector<_STD string>& argsStack);
+        int ParseUserArgument(const State& state, const _STD string& currentTask,
+                              TaskArgument& arg, _STD vector<_STD string>& argsStack, const bool bNoPop);
         
         int ExecuteTask(const State& state, _STD vector<_STD string>& argsStack, const _STD vector<TaskInfo>& availableTasks);
         
@@ -370,7 +372,7 @@ namespace CommandLine
                         return LIBARGS_EXIT_MISSING_ARGUMENT;
                     }
                     TaskArgument resolvedArg = requiredArg;
-                    int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                    int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, false);
                     if(parseResult != LIBARGS_EXIT_OK)
                     {
                         return parseResult;
@@ -378,7 +380,22 @@ namespace CommandLine
                     resolvedRequired.push_back(resolvedArg);
                 }
             }
-            while(!argsStack.empty())
+            bool bFoundOptional = false;
+            if(!state.ExplicitMode && curTask.OptionalArguments.size() == 1
+               && curTask.OptionalArguments[0].Type != ArgumentType::BOOL
+               && curTask.OptionalArguments[0].Type != ArgumentType::NONE
+               && !MatchArgument(argsStack.back(), curTask.OptionalArguments[0]))
+            {
+                TaskArgument resolvedArg = curTask.OptionalArguments[0];
+                int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, true);
+                if(parseResult == LIBARGS_EXIT_OK)
+                {
+                    bFoundOptional = true;
+                    resolvedOptional.push_back(resolvedArg);
+                    argsStack.pop_back();
+                }
+            }
+            while(!argsStack.empty() && !bFoundOptional)
             {
                 _STD string arg = argsStack.back();
                 argsStack.pop_back();
@@ -396,7 +413,7 @@ namespace CommandLine
                                 return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                             }
                             TaskArgument resolvedArg = requiredArg;
-                            int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                            int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, true);
                             if(parseResult != LIBARGS_EXIT_OK)
                             {
                                 return parseResult;
@@ -420,7 +437,7 @@ namespace CommandLine
                             return LIBARGS_EXIT_DUPLICATE_ARGUMENT;
                         }
                         TaskArgument resolvedArg = optionalArg;
-                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack);
+                        int parseResult = ParseUserArgument(state, curTask.Name, resolvedArg, argsStack, true);
                         if(parseResult != LIBARGS_EXIT_OK)
                         {
                             return parseResult;
@@ -466,7 +483,8 @@ namespace CommandLine
             return {};
         }
         
-        int ParseUserArgument(const State& state, const _STD string& currentTask, TaskArgument& arg, _STD vector<_STD string>& argsStack)
+        int ParseUserArgument(const State& state, const _STD string& currentTask,
+                              TaskArgument& arg, _STD vector<_STD string>& argsStack, const bool bNoPop)
         {
             if(arg.Type == ArgumentType::NONE)
             {
@@ -482,7 +500,8 @@ namespace CommandLine
                 if(state.ExplicitMode)
                 {
                     _STD string boolVal = argsStack.back();
-                    argsStack.pop_back();
+                    if(!bNoPop)
+                        argsStack.pop_back();
                     if(boolVal[0] == 't' || boolVal[0] == 'T' ||  boolVal[0] == 'y' || boolVal[0] == 'Y')
                         arg.BoolValue = true;
                     else if(boolVal[0] == 'f' || boolVal[0] == 'F' ||  boolVal[0] == 'n' || boolVal[0] == 'N')
@@ -502,7 +521,8 @@ namespace CommandLine
             else if(arg.Type == ArgumentType::INT)
             {
                 _STD string intVal = argsStack.back();
-                argsStack.pop_back();
+                if(!bNoPop)
+                    argsStack.pop_back();
                 int val{};
                 if(sscanf(intVal.c_str(), "%d", &val) != 1)
                 {
@@ -515,7 +535,8 @@ namespace CommandLine
             else if(arg.Type == ArgumentType::FLOAT)
             {
                 _STD string intVal = argsStack.back();
-                argsStack.pop_back();
+                if(!bNoPop)
+                    argsStack.pop_back();
                 double val{};
                 if(sscanf(intVal.c_str(), "%lf", &val) != 1)
                 {
@@ -528,7 +549,8 @@ namespace CommandLine
             else if(arg.Type == ArgumentType::STRING)
             {
                 _STD string strVal = argsStack.back();
-                argsStack.pop_back();
+                if(!bNoPop)
+                    argsStack.pop_back();
                 arg.StringValue = strVal;
             }
             else
@@ -658,6 +680,16 @@ namespace CommandLine
                             bFound = true;
                         }
                     }
+                }
+                _STD set<_STD string> args{};
+                for(const auto& arg: task.RequiredArguments)
+                    args.insert(arg.Name);
+                for(const auto& arg: task.OptionalArguments)
+                    args.insert(arg.Name);
+                if(args.size() < task.OptionalArguments.size() + task.RequiredArguments.size())
+                {
+                    state.Error = task.Name;
+                    return LIBARGS_EXIT_DUPLICATE_TASK_ARG;
                 }
             }
         }
