@@ -228,16 +228,9 @@ namespace CommandLine
                     {
                         WRITEFMT(" <%s> %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
                     }
-                    for(const auto& req: task.OptionalArguments)
+                    for(const auto& opt: task.OptionalArguments)
                     {
-                        if(req.Type == ArgumentType::BOOL)
-                        {
-                            WRITEFMT(" [%s]", req.Name.c_str());
-                        }
-                        else
-                        {
-                            WRITEFMT(" [%s] %s", req.Name.c_str(), _ExplicitUsageValueType(req, buffer).c_str());
-                        }
+                        WRITEFMT(" [%s] %s", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
                     }
                 }
                 else
@@ -246,9 +239,23 @@ namespace CommandLine
                     {
                         WRITEFMT(" <%s>", req.Name.c_str());
                     }
-                    for(const auto& req: task.OptionalArguments)
+                    if(task.OptionalArguments.size() == 1)
                     {
-                        WRITEFMT(" [%s]", req.Name.c_str());
+                        WRITEFMT(" [%s]", task.OptionalArguments[0].Name.c_str());
+                    }
+                    else
+                    {
+                        for(const auto& opt: task.OptionalArguments)
+                        {
+                            if(opt.Type == ArgumentType::BOOL)
+                            {
+                                WRITEFMT(" [%s]", opt.Name.c_str());
+                            }
+                            else
+                            {
+                                WRITEFMT(" [%s] %s", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
+                            }
+                        }
                     }
                 }
             }
