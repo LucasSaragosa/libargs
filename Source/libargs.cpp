@@ -484,7 +484,7 @@ namespace CommandLine
             {
                 return LIBARGS_EXIT_OK;
             }
-            if(argsStack.size() == 0)
+            if(argsStack.size() == 0 && arg.Type != ArgumentType::BOOL && !state.ExplicitMode)
             {
                 state.ErrorValue = currentTask;
                 state.Error = arg.Name;
