@@ -176,6 +176,7 @@ namespace CommandLine
             {
                 case ArgumentType::STRING:
                     snprintf(buffer, sizeof(buffer), "value(=\"%s\")", arg.StringValue.c_str());
+                    val = buffer;
                     break;
                 case ArgumentType::INT:
                     snprintf(buffer, sizeof(buffer), "integer(=%d)", arg.IntValue);
