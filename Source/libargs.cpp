@@ -175,14 +175,14 @@ namespace CommandLine
             switch(arg.Type)
             {
                 case ArgumentType::STRING:
-                    val = arg.StringValue.empty() ? "\"stringValue\"" : arg.StringValue.c_str();
+                    snprintf(buffer, sizeof(buffer), "value(=\"%s\")", arg.StringValue.c_str());
                     break;
                 case ArgumentType::INT:
-                    snprintf(buffer, sizeof(buffer), "%d", arg.IntValue);
+                    snprintf(buffer, sizeof(buffer), "integer(=%d)", arg.IntValue);
                     val = buffer;
                     break;
                 case ArgumentType::FLOAT:
-                    snprintf(buffer, sizeof(buffer), "%lf", arg.FloatValue);
+                    snprintf(buffer, sizeof(buffer), "number(=%lf)", arg.FloatValue);
                     val = buffer;
                     break;
                 case ArgumentType::BOOL:
@@ -230,7 +230,7 @@ namespace CommandLine
                     }
                     for(const auto& opt: task.OptionalArguments)
                     {
-                        WRITEFMT(" [%s] %s", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
+                        WRITEFMT(" [%s %s]", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
                     }
                 }
                 else
@@ -253,7 +253,7 @@ namespace CommandLine
                             }
                             else
                             {
-                                WRITEFMT(" [%s] %s", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
+                                WRITEFMT(" [%s %s]", opt.Name.c_str(), _ExplicitUsageValueType(opt, buffer).c_str());
                             }
                         }
                     }
